@@ -310,17 +310,18 @@ defmodule AshAuthentication.Oauth2Server.Token do
   defp do_exchange_refresh_token(server, params, raw, presented_client_id, client, opts) do
     hash = hash_refresh(raw)
 
-    with {:ok, opts} <- recover_refresh_tenant(server, hash, client.id, opts) do
+    with {:ok, opts} <- recover_refresh_tenant(server, hash, opts) do
       rotate_refresh_token(server, params, hash, presented_client_id, client, opts)
     end
   end
 
   # This preliminary read only establishes the tenant for resource resolution.
-  # The atomic rotation still validates the grant and decides which request wins.
-  defp recover_refresh_tenant(server, hash, client_id, opts) do
+  # It validates nothing: the atomic rotation checks the grant and decides
+  # which request wins, and `classify_row/4` keeps reuse detection ahead of
+  # the client check, so a replay from another client still revokes the chain.
+  defp recover_refresh_tenant(server, hash, opts) do
     if Keyword.get(opts, :recover_tenant_from_grant?, false) == true and is_nil(opts[:tenant]) do
-      with {:ok, row} <- find_refresh(server, hash, opts),
-           :ok <- check_client_match(row, client_id) do
+      with {:ok, row} <- find_refresh(server, hash, opts) do
         {:ok, recover_grant_tenant(opts, server.refresh_token_resource(), row)}
       end
     else

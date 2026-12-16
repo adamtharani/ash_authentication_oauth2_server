@@ -150,6 +150,7 @@ defmodule AshAuthentication.Phoenix.Oauth2Server.Router do
     * `:well_known_path` — prefix for `/oauth-authorization-server`,
       `/oauth-protected-resource`, `/openid-configuration`.
       Defaults to `/.well-known`.
+
   For shared endpoints where the tenant is selected during consent, opt into
   recovering it from the authorization code or refresh token:
 

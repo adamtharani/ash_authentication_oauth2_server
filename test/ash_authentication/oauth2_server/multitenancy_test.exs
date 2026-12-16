@@ -142,8 +142,7 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
                    "redirect_uri" => redirect_uri,
                    "code_verifier" => verifier
                  },
-                 tenant: @tenant_a,
-                 recover_tenant_from_grant?: true
+                 tenant: @tenant_a
                )
 
       assert is_binary(response.access_token)
@@ -181,8 +180,7 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
                    "redirect_uri" => redirect_uri,
                    "code_verifier" => verifier
                  },
-                 tenant: @tenant_b,
-                 recover_tenant_from_grant?: true
+                 tenant: @tenant_b
                )
 
       # Code is still consumable under the right tenant
@@ -195,8 +193,7 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
                    "redirect_uri" => redirect_uri,
                    "code_verifier" => verifier
                  },
-                 tenant: @tenant_a,
-                 recover_tenant_from_grant?: true
+                 tenant: @tenant_a
                )
     end
 
@@ -235,8 +232,7 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
                    "client_id" => client.id,
                    "resource" => TenantedServer.resource_url()
                  },
-                 tenant: @tenant_b,
-                 recover_tenant_from_grant?: true
+                 tenant: @tenant_b
                )
 
       # Right tenant: rotation succeeds, new JWT still carries the tenant claim
@@ -248,8 +244,7 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
                    "client_id" => client.id,
                    "resource" => TenantedServer.resource_url()
                  },
-                 tenant: @tenant_a,
-                 recover_tenant_from_grant?: true
+                 tenant: @tenant_a
                )
 
       assert refresh_a2 != refresh_a
@@ -369,13 +364,18 @@ defmodule AshAuthentication.Oauth2Server.MultitenancyTest do
       assert {:ok, claims} = Jwt.verify(server, response.access_token)
       assert claims["tenant"] == @tenant_a
 
-      # Reuse detection must still revoke the chain after the preliminary lookup.
+      # Reuse detection must still revoke the chain after the preliminary lookup,
+      # even when the replay names another valid client.
+      other_client = register_client(@tenant_a)
+
       assert {:error, :reuse} =
-               Token.exchange_refresh_token(server, refresh_params,
+               Token.exchange_refresh_token(
+                 server,
+                 Map.put(refresh_params, "client_id", other_client.id),
                  recover_tenant_from_grant?: true
                )
 
-      assert {:error, _} =
+      assert {:error, :revoked} =
                Token.exchange_refresh_token(
                  server,
                  Map.put(refresh_params, "refresh_token", response.refresh_token),
